@@ -71,6 +71,12 @@ CARRIERS = {
     "B6": ["B6"],
 }
 
+# Surcharges depend on the operating carrier too: Avios on American-operated flights is far cheaper.
+SURCHARGE_OVERRIDE = {
+    ("BA", "AA"): "low-moderate", ("IB", "AA"): "low-moderate", ("EI", "AA"): "low-moderate",
+    ("VS", "DL"): "low-moderate",
+}
+
 PROGRAM_ALIASES = {
     "british airways": "BA", "avios": "BA", "iberia": "IB", "aer lingus": "EI",
     "virgin": "VS", "virgin atlantic": "VS", "aeroplan": "AC", "air canada": "AC",
@@ -144,13 +150,14 @@ def points_options(o: dict, tier: int, card: str, legacy: bool, cpp_floor: float
         if not rng:
             continue
         legs = 2 if o.get("return_depart") else 1
-        lo, hi = rng[0] * legs, rng[1] * legs
+        pax = int(o.get("passengers") or 1)
+        lo, hi = rng[0] * legs * pax, rng[1] * legs * pax
         # Upper bound only: ignores award taxes/surcharges, and assumes the low-end price.
         cpp_max = round(cash * 100 / lo, 2) if cash else None
         opts.append({"path": f"Transfer 1:1 → {p['name']}", "points": lo, "points_high": hi,
                      "cash_due": None, "cpp": None, "cpp_max": cpp_max,
                      "kind": "indicative — check award space",
-                     "surcharge": p["surcharge"]})
+                     "surcharge": SURCHARGE_OVERRIDE.get((code, carrier), p["surcharge"])})
 
     if not opts:
         opts.append({"path": "No Chase path found (no cash price and no partner)",

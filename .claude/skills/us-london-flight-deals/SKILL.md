@@ -81,7 +81,8 @@ file (e.g. `<scratchpad>/offers.json`, a JSON array):
   "flight_numbers": ["BA112", "BA117"],
   "stops": 0,                         // max stops in either direction
   "cabin": "business",                // first | business | premium_economy | economy
-  "cash_price_usd": 4200.00,          // null for award-only results
+  "passengers": 2,                    // cash price is the total for all of them
+  "cash_price_usd": 4200.00,          // total for all passengers; null for award-only results
   "award": {                          // optional, from award-search tools
     "program": "VS", "points": 95000, "taxes_usd": 650.00
   },
