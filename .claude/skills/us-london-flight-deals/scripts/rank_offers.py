@@ -216,17 +216,21 @@ def main() -> int:
 
     tiers: dict[int, list[dict]] = {1: [], 2: [], 3: []}
     excluded: list[tuple[dict, str]] = []
-    seen = set()
+    # The same physical flights are often sold under several codeshare numbers and by
+    # several sources: keep only the cheapest offer per (route, times, cabin, award).
+    cheapest: dict[tuple, dict] = {}
     for o in offers:
         ok, why = is_valid(o, us)
         if not ok:
             excluded.append((o, why))
             continue
-        dedupe = (tuple(o.get("flight_numbers") or []), o.get("depart"), o.get("cabin"),
-                  o.get("cash_price_usd"), json.dumps(o.get("award"), sort_keys=True))
-        if dedupe in seen:
-            continue
-        seen.add(dedupe)
+        key = (o["origin"], o["destination"], (o.get("depart") or "")[:16],
+               (o.get("return_depart") or "")[:16], o["cabin"].lower(),
+               json.dumps(o.get("award"), sort_keys=True))
+        prev = cheapest.get(key)
+        if prev is None or (o.get("cash_price_usd") or math.inf) < (prev.get("cash_price_usd") or math.inf):
+            cheapest[key] = o
+    for o in cheapest.values():
         tier = TIERS[o["cabin"].lower()][0]
         o["_options"] = points_options(o, tier, args.card, args.legacy, cpp_floor)
         o["_best"] = best_points(o["_options"])

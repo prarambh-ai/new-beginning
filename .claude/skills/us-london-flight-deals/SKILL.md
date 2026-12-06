@@ -47,7 +47,20 @@ Do these in one turn where possible:
    transfer bonuses, and clearly mark that results are web snippets, not live
    inventory.
 
+Also call `ListConnectors` (keywords `flights`, `travel`): it shows connectors that
+are installed but not connected or half set up (e.g. `connect_incomplete`), which
+the user can finish in claude.ai connector settings.
+
 Tell the user in one line which servers were scanned and which returned data.
+
+### Known flight servers and their quirks
+
+| Server | Tool | How to call it | Quirks |
+|---|---|---|---|
+| Expedia | `mcp__Expedia__search_flights` | `cabin_class` = `BUSINESS` / `PREMIUMECONOMY` / `ECONOMY` / `FIRST`; `number_of_stops=0`; `adult_count`; `filter_nearby_airport=true` for an exact airport | Price is the **total for all travellers**. Returns the same flights under several codeshare numbers (AA / AY / BA / IB). `seats_left: 0` is ambiguous (the same flights showed 0 under one codeshare and 7 under another), so verify before calling a flight sold out. `filter_basic_economy=true` was ignored in testing, so check each fare's name. Results come back inline. |
+| Autonomad | `mcp__AUTONOMAD__search_flights` | `cabin_class` = `business` / `premium_economy` / `economy` / `first`; `nonstop_only=true`; `adults` | **`nonstop_only` isn't reliable**: one-stop returns (e.g. via MAD) come back, so always filter. `price_usd` is the total. Big results get saved to a file; feed that file to `normalize.py`. Gives booking links; never create a booking intent unless the user asks. |
+| Turkish Airlines | `mcp__Turkish_Airlines__search_flights` | `from`, `to`, `departureDate`, `passengers` | Flies **no US–London nonstops** (connects via IST), so it never yields a valid offer for this skill; skip it unless the user allows connections. Its search was rejected upstream for US-origin routes in testing. Fares may be in TRY; never convert them. |
+| lastminute.com, SlickTrip, eDreams, LetsFG, Otto | — | — | Seen in the registry. Use them if they're connected (check `ListConnectors`). |
 
 ## 2. Query each server
 
@@ -67,8 +80,18 @@ For each flight tool found, for each origin/date combination:
   range is large, sample (e.g. cheapest-per-day endpoints) rather than brute
   force.
 
-Normalize every offer into this JSON shape and save all of them to a scratch
-file (e.g. `<scratchpad>/offers.json`, a JSON array):
+Normalize every offer into the JSON shape below and save them all to a scratch
+file (e.g. `<scratchpad>/offers.json`, a JSON array). For Expedia and Autonomad,
+save each raw result to a file and let the bundled converter do it. It keeps only
+itineraries that are nonstop both ways and reports how many it dropped:
+
+```bash
+python3 .claude/skills/us-london-flight-deals/scripts/normalize.py RAW1.json RAW2.json \
+  --cabin business --passengers 2 [--append <scratchpad>/offers.json] > <scratchpad>/offers.new.json
+```
+
+(A saved MCP tool-result file, `[{"type":"text","text":...}]`, works as input as is.)
+For any other server, write the objects by hand:
 
 ```json
 {
@@ -105,6 +128,8 @@ python3 .claude/skills/us-london-flight-deals/scripts/rank_offers.py \
 - groups by cabin tier: **Tier 1 Business (and First)**, **Tier 2 Premium
   Economy**, **Tier 3 Economy** — tiers are never mixed: a cheap economy fare
   never outranks a business fare,
+- collapses codeshares: the same physical flights (route, times, cabin) sold under
+  different flight numbers or by different sources keep only the cheapest offer,
 - within a tier, sorts by the fewest points on a *confirmed* path (Chase
   Travel base/legacy rate, or a live award returned by a tool), then cash price,
 - shows a separate "could be lower via (verify)" column for unconfirmed paths
