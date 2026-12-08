@@ -136,7 +136,9 @@ For any other server, write the objects by hand:
 Run the sweep in `references/deal-sources.md` §3: departure ±3 days and return
 ±3 days, cheapest only (`limit=1`), plus the one-way legs. Report only date
 pairs that beat the user's dates, with the saving. If none do, say the user's
-dates are already the cheapest nearby. Skip it if the user says their dates are
+dates are already the cheapest nearby. If the user's points can't cover the
+round trip, also run the split-ticket check (reference §3): one leg on points,
+the other in cash. Skip it if the user says their dates are
 fixed.
 
 ## 3. Rank and price in points

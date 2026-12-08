@@ -35,9 +35,17 @@ Fill in `{ORIG}`, `{city}`, `{month}`, `{year}`. Send them in one turn. Use
 | Fare benchmarks | Kayak / Momondo route pages, Google Flights route pages, Simple Flying cost articles | Typical prices, cheapest months. **Not** sale prices. |
 | Consolidators / "unpublished fare" sites | businessclass.com, bestbusinessclass.com, ceoflights, biirdee, businessclassconsolidator | Advertised "from" prices are bait-like and unverifiable; mention them only as unverified, never recommend. |
 
-Network note: in some cloud sessions direct page fetches to these hosts fail
-(DNS blocked by the environment's network policy). If WebFetch fails, work from
-search-result snippets and say so; don't keep retrying the same host.
+Network note: cloud sessions need these hosts on the environment's allowlist.
+The personal environment "new-beginning (award travel sites)" allows AwardTool,
+seats.aero, point.me, Roame, AwardTravelFinder, the points blogs, and the BA, AA
+and Virgin Atlantic sites. flightpoints.com and aa.com still answer 403 from their own
+bot protection (Cloudflare / Akamai), which no allowlist fixes. If a fetch fails,
+work from search snippets and say so; don't keep retrying the same host.
+
+AwardTool route pages (`awardtool.com/award-flights/<from-slug>-<iata>-to-<to-slug>-<iata>/business-class`)
+read fine with `curl` + HTML-to-text. Pull the "Compare programs" table and the
+month-by-month table ("A record, not a forecast"). Columns run from the current
+month forward.
 
 ## 3. Flexible-date sweep (step 2b)
 
@@ -65,6 +73,20 @@ Observed 2026-12-08 (Expedia, DFW⇄LHR business, 2 adults, round trip):
 Of that total, $7,166.98 is taxes and carrier fees, the same on every date; only
 the base fare moves. Same week in June (Jun 26 – Aug 4) was $12,826.98, and a
 one-way Jun 26 alone was $9,777, so a round trip beats two one-ways here.
+
+### Split-ticket check (points one way, cash the other)
+
+When the points balance can't cover the round trip, price **each one-way in
+cash** and compare against `round trip − one-way`. Put the points on the leg
+whose cash one-way costs the most per point saved, usually the US → London leg,
+because award taxes are lower departing the US.
+
+Observed 2026-12-08 for Jul 26 – Aug 4, 2 adults: round trip $12,326.98. One-way
+Jul 26 out $8,777.00; one-way Aug 4 back $6,375.78 (Business Saver). AwardTool
+showed BA/Qatar Avios at 99,000 per person one-way for July 2027 and 110,000 for
+August. Outbound on Avios (2 × 99,000 = 198,000) plus cash home ($6,375.78)
+replaces $5,951 of the round trip, about 3¢ per point before award taxes, and
+fits a 300k balance.
 
 ## 4. Timing rules for future searches (watch mode)
 
