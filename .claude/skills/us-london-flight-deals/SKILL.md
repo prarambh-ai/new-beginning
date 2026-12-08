@@ -1,6 +1,6 @@
 ---
 name: us-london-flight-deals
-description: Scan whatever flight-search MCP servers are connected (or discoverable) for NONSTOP flights from any US airport to London, UK (LHR, LGW, STN, LTN, LCY), rank results Business > Premium Economy > Economy, and show how to pay with Chase Sapphire (Ultimate Rewards) points — both via Chase Travel and via 1:1 airline transfer partners. Use when the user asks for US–London flight deals, award flights to London, business class to London, or how to use Chase Sapphire / Ultimate Rewards points for a London trip.
+description: Scan whatever flight-search MCP servers are connected (or discoverable) for NONSTOP flights from any US airport to London, UK (LHR, LGW, STN, LTN, LCY), rank results Business > Premium Economy > Economy, and show how to pay with Chase Sapphire (Ultimate Rewards) points — both via Chase Travel and via 1:1 airline transfer partners. Also sweeps the web for sales, award space and transfer bonuses, checks nearby dates, and can set up a recurring watch. Use when the user asks for US–London flight deals, award flights to London, business class to London, or how to use Chase Sapphire / Ultimate Rewards points for a London trip.
 ---
 
 # US → London direct-flight deals, paid with Chase Sapphire points
@@ -62,6 +62,24 @@ Tell the user in one line which servers were scanned and which returned data.
 | Turkish Airlines | `mcp__Turkish_Airlines__search_flights` | `from`, `to`, `departureDate`, `passengers` | Flies **no US–London nonstops** (connects via IST), so it never yields a valid offer for this skill; skip it unless the user allows connections. Its search was rejected upstream for US-origin routes in testing. Fares may be in TRY; never convert them. |
 | lastminute.com, SlickTrip, eDreams, LetsFG, Otto | — | — | Seen in the registry. Use them if they're connected (check `ListConnectors`). |
 
+## 1b. Web deal sweep (always, in parallel with step 1)
+
+Flight tools show today's fares; the web shows **sales, award space and
+transfer bonuses** they don't. Run the query templates in
+`references/deal-sources.md` §1 with `WebSearch` (extended mode) in one turn, then:
+
+- Keep only leads whose **travel window covers the user's dates**. A winter sale
+  is no help for July.
+- Record award-tracker figures (program, points, taxes, dates seen) and label
+  them "tracker snapshot". They feed `rank_offers.py` only as indicative data,
+  never as `award` (live) data.
+- Note any active Chase transfer bonus and its end date.
+- Flag programs that price the route cheaper but aren't Chase partners
+  (§5 of the reference), so the user knows.
+- If page fetches fail (blocked hosts), work from snippets and say so.
+
+List the sources you used as links in the final answer.
+
 ## 2. Query each server
 
 For each flight tool found, for each origin/date combination:
@@ -112,6 +130,14 @@ For any other server, write the objects by hand:
   "booking_link": "https://..."
 }
 ```
+
+## 2b. Flexible-date sweep (business first)
+
+Run the sweep in `references/deal-sources.md` §3: departure ±3 days and return
+±3 days, cheapest only (`limit=1`), plus the one-way legs. Report only date
+pairs that beat the user's dates, with the saving. If none do, say the user's
+dates are already the cheapest nearby. Skip it if the user says their dates are
+fixed.
 
 ## 3. Rank and price in points
 
@@ -174,6 +200,23 @@ Order of the answer:
    - UK Air Passenger Duty applies to departures **from** the UK, so the
      London → US leg of a round trip adds APD (much higher in premium cabins).
    - Prices and award space are a snapshot from the listed source and time.
+
+## 5. Watch mode (searching again later)
+
+When the user wants the search repeated later, or a booking is months out:
+
+1. Offer a recurring check (e.g. weekly), and name the trigger dates that matter
+   from `references/deal-sources.md` §4: award calendars opening (~331 days for
+   AA, ~355 for BA), BA's summer sale (usually late Feb – early Mar), monthly
+   Chase transfer bonuses, and close-in AA award releases.
+2. Only if the user agrees, create a scheduled task (`create_trigger`, fresh
+   session each run) whose prompt is self-contained: route, dates, passengers,
+   card, points balance, the **baseline price** to beat, and "run the
+   us-london-flight-deals skill; report only if the best business option, a
+   Chase transfer bonus or an award seat for N travellers beats the baseline."
+   Don't schedule without asking.
+3. Each run saves its ranked results to the scratchpad and compares them against
+   the baseline in the prompt. Report what changed, not the whole table again.
 
 ## Rules
 
